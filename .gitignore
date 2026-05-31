@@ -1,0 +1,29 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+
+# Django
+.env
+db.sqlite3
+media/
+staticfiles/
+celerybeat-schedule
+
+# React
+node_modules/
+dist/
+build/
+ecommerce-frontend-react/node_modules/
+ecommerce-frontend-react/dist/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
+
+# Docker/local
+*.pid

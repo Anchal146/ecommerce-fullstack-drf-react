@@ -14,14 +14,28 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const redirectByRole = (role) => {
+    if (role === "SELLER") {
+      navigate("/seller");
+      return;
+    }
+
+    if (role === "SUPPORT_AGENT") {
+      navigate("/support");
+      return;
+    }
+
+    navigate("/products");
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      await login(form.email, form.password);
-      navigate("/products");
+      const result = await login(form.email, form.password);
+      redirectByRole(result.user.role);
     } catch (err) {
       setError("Invalid email or password. Please register first if you are a new customer.");
     } finally {
@@ -33,9 +47,9 @@ export default function Login() {
     <div className="auth-page">
       <div className="auth-left">
         <div className="auth-brand-box">
-          <h1>ShopEase</h1>
+          <h1>ShopNexus Pro</h1>
           <p>
-            A modern shopping experience with secure login, cart, checkout and order tracking.
+            Login as Customer, Seller, Support Agent or Admin and access your role-based dashboard.
           </p>
         </div>
       </div>
@@ -43,7 +57,7 @@ export default function Login() {
       <div className="auth-right">
         <div className="auth-card glass-card">
           <h2>Welcome Back</h2>
-          <p className="auth-subtitle">Login to continue shopping</p>
+          <p className="auth-subtitle">Login to continue</p>
 
           {error && <p className="error">{error}</p>}
 
@@ -70,6 +84,13 @@ export default function Login() {
               {loading ? "Logging in..." : "Login"}
             </button>
           </form>
+
+          <div className="demo-box">
+            <h4>Demo Login</h4>
+            <p>Seller: seller@gmail.com / seller123</p>
+            <p>Support: support@gmail.com / support123</p>
+            <p>Customer: customer@gmail.com / customer123</p>
+          </div>
 
           <p className="auth-footer">
             New customer? <Link to="/register">Create an account</Link>

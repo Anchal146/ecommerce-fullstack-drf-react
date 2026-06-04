@@ -13,7 +13,16 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "sku", "category", "price", "stock", "is_active")
-    list_filter = ("is_active", "category")
-    search_fields = ("name", "sku")
+    list_display = (
+        "id",
+        "name",
+        "sku",
+        "seller",
+        "category",
+        "price",
+        "stock",
+        "is_active",
+    )
+    list_filter = ("is_active", "category", "seller")
+    search_fields = ("name", "sku", "seller__email")
     prepopulated_fields = {"slug": ("name",)}

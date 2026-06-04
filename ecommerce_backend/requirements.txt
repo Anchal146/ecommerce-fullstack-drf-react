@@ -12,3 +12,4 @@ celery
 redis
 django-celery-beat
 django-celery-results
+reportlab==4.2.5

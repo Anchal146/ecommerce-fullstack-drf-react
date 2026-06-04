@@ -9,14 +9,40 @@ import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import Orders from "./pages/Orders";
 import PaymentSuccess from "./pages/PaymentSuccess";
+import SellerDashboard from "./pages/SellerDashboard";
+import SupportDashboard from "./pages/SupportDashboard";
+import Addresses from "./pages/Addresses";
+import Wishlist from "./pages/Wishlist";
 
 function PrivateRoute({ children }) {
   const { userToken } = useAuth();
   return userToken ? children : <Navigate to="/login" />;
 }
 
+function RoleRoute({ allowedRoles, children }) {
+  const { userToken, user } = useAuth();
+
+  if (!userToken) {
+    return <Navigate to="/login" />;
+  }
+
+  if (!user) {
+    return (
+      <main className="container">
+        <div className="card">Loading profile...</div>
+      </main>
+    );
+  }
+
+  if (!allowedRoles.includes(user.role)) {
+    return <Navigate to="/products" />;
+  }
+
+  return children;
+}
+
 function Navbar() {
-  const { userToken, logout } = useAuth();
+  const { userToken, user, logout } = useAuth();
   const location = useLocation();
 
   const isAuthPage = location.pathname === "/login" || location.pathname === "/register";
@@ -25,20 +51,33 @@ function Navbar() {
     return null;
   }
 
+  const isCustomer = userToken && user?.role === "CUSTOMER";
+  const isSeller = userToken && user?.role === "SELLER";
+  const isSupport = userToken && user?.role === "SUPPORT_AGENT";
+
   return (
     <nav className="navbar">
       <Link className="brand" to="/products">
-        ShopEase
+        ShopNexus Pro
       </Link>
 
       <div className="nav-links">
         <Link to="/products">Products</Link>
 
-        {userToken && <Link to="/cart">Cart</Link>}
-        {userToken && <Link to="/orders">My Orders</Link>}
+        {isCustomer && <Link to="/cart">Cart</Link>}
+        {isCustomer && <Link to="/wishlist">Wishlist</Link>}
+        {isCustomer && <Link to="/orders">My Orders</Link>}
+
+        {isSeller && <Link to="/seller">Seller Dashboard</Link>}
+
+        {isSupport && <Link to="/support">Support Dashboard</Link>}
 
         {!userToken && <Link to="/login">Login</Link>}
         {!userToken && <Link to="/register">Register</Link>}
+
+        {userToken && user && (
+          <span className="role-pill">{user.role}</span>
+        )}
 
         {userToken && (
           <button className="logout-btn" onClick={logout}>
@@ -85,44 +124,88 @@ export default function App() {
         <Route
           path="/cart"
           element={
-            <PrivateRoute>
+            <RoleRoute allowedRoles={["CUSTOMER"]}>
               <PageWrapper>
                 <Cart />
               </PageWrapper>
-            </PrivateRoute>
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/wishlist"
+          element={
+            <RoleRoute allowedRoles={["CUSTOMER"]}>
+              <PageWrapper>
+                <Wishlist />
+              </PageWrapper>
+            </RoleRoute>
           }
         />
 
         <Route
           path="/checkout"
           element={
-            <PrivateRoute>
+            <RoleRoute allowedRoles={["CUSTOMER"]}>
               <PageWrapper>
                 <Checkout />
               </PageWrapper>
-            </PrivateRoute>
+            </RoleRoute>
           }
         />
 
         <Route
           path="/orders"
           element={
-            <PrivateRoute>
+            <RoleRoute allowedRoles={["CUSTOMER"]}>
               <PageWrapper>
                 <Orders />
               </PageWrapper>
-            </PrivateRoute>
+            </RoleRoute>
           }
         />
 
         <Route
           path="/payment-success"
           element={
-            <PrivateRoute>
+            <RoleRoute allowedRoles={["CUSTOMER"]}>
               <PageWrapper>
                 <PaymentSuccess />
               </PageWrapper>
-            </PrivateRoute>
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/addresses"
+          element={
+            <RoleRoute allowedRoles={["CUSTOMER"]}>
+              <PageWrapper>
+                <Addresses />
+              </PageWrapper>
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/seller"
+          element={
+            <RoleRoute allowedRoles={["SELLER", "ADMIN"]}>
+              <PageWrapper>
+                <SellerDashboard />
+              </PageWrapper>
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="/support"
+          element={
+            <RoleRoute allowedRoles={["SUPPORT_AGENT", "ADMIN"]}>
+              <PageWrapper>
+                <SupportDashboard />
+              </PageWrapper>
+            </RoleRoute>
           }
         />
       </Routes>

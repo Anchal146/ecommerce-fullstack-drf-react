@@ -1,11 +1,27 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .views import RegisterAPIView, ProfileAPIView
+from .views import (
+    AddressDetailAPIView,
+    AddressListCreateAPIView,
+    LoginAPIView,
+    RefreshTokenAPIView,
+    RegisterAPIView,
+    SetDefaultAddressAPIView,
+    UserProfileAPIView,
+)
 
 urlpatterns = [
+    path("login/", LoginAPIView.as_view(), name="login"),
+    path("token/refresh/", RefreshTokenAPIView.as_view(), name="token_refresh"),
     path("register/", RegisterAPIView.as_view(), name="register"),
-    path("login/", TokenObtainPairView.as_view(), name="login"),
-    path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
-    path("profile/", ProfileAPIView.as_view(), name="profile"),
+    path("profile/", UserProfileAPIView.as_view(), name="profile"),
+
+    # Address Management
+    path("addresses/", AddressListCreateAPIView.as_view(), name="addresses"),
+    path("addresses/<int:pk>/", AddressDetailAPIView.as_view(), name="address_detail"),
+    path(
+        "addresses/<int:pk>/set-default/",
+        SetDefaultAddressAPIView.as_view(),
+        name="set_default_address",
+    ),
 ]

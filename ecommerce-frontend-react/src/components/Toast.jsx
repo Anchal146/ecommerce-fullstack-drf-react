@@ -5,7 +5,7 @@ export default function Toast({ type = "success", message, onClose }) {
     <div className={`toast toast-${type}`}>
       <span>{type === "success" ? "✅" : "⚠️"}</span>
       <p>{message}</p>
-      <button onClick={onClose}>×</button>
+      <button type="button" onClick={onClose}>×</button>
     </div>
   );
 }

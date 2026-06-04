@@ -1,19 +1,40 @@
-import uuid
-
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.orders.models import Order
-from .models import Payment
-from .serializers import PaymentSerializer
+from apps.orders.models import Order, OrderStatusHistory
+from apps.orders.tasks import send_payment_success_email
 
 
-class InitiatePaymentAPIView(APIView):
+def update_order_status(order, new_status, user=None, note=""):
+    old_status = order.status
+
+    if old_status == new_status:
+        return order
+
+    order.status = new_status
+    order.status_note = note or ""
+    order.save()
+
+    OrderStatusHistory.objects.create(
+        order=order,
+        old_status=old_status,
+        new_status=new_status,
+        changed_by=user if user and user.is_authenticated else None,
+        note=note or "",
+    )
+
+    return order
+
+
+class PaymentInitiateAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
         order_id = request.data.get("order_id")
+
+        if not order_id:
+            return Response({"error": "order_id is required."}, status=400)
 
         try:
             order = Order.objects.get(id=order_id, user=request.user)
@@ -22,24 +43,19 @@ class InitiatePaymentAPIView(APIView):
 
         if order.status != Order.Status.PENDING:
             return Response(
-                {"error": "Payment can be initiated only for pending order."},
+                {"error": f"Payment cannot be initiated for {order.status} order."},
                 status=400,
             )
 
-        payment, _ = Payment.objects.get_or_create(
-            order=order,
-            defaults={
-                "amount": order.final_amount,
-                "transaction_id": str(uuid.uuid4()),
-                "gateway_response": {
-                    "message": "Dummy payment initiated successfully.",
-                    "gateway": "dummy",
-                },
+        return Response(
+            {
+                "message": "Payment initiated successfully.",
+                "payment_reference": f"PAY-DEMO-{order.id}",
+                "order_id": order.id,
+                "amount": str(order.final_amount),
             },
+            status=status.HTTP_200_OK,
         )
-
-        serializer = PaymentSerializer(payment)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class PaymentSuccessAPIView(APIView):
@@ -48,25 +64,46 @@ class PaymentSuccessAPIView(APIView):
     def post(self, request):
         order_id = request.data.get("order_id")
 
+        if not order_id:
+            return Response({"error": "order_id is required."}, status=400)
+
         try:
-            payment = Payment.objects.select_related("order").get(
-                order_id=order_id,
-                order__user=request.user,
+            order = Order.objects.get(id=order_id, user=request.user)
+        except Order.DoesNotExist:
+            return Response({"error": "Order not found."}, status=404)
+
+        if order.status == Order.Status.PAID:
+            return Response(
+                {
+                    "message": "Payment already marked as successful.",
+                    "order_id": order.id,
+                    "status": order.status,
+                }
             )
-        except Payment.DoesNotExist:
-            return Response({"error": "Payment not found."}, status=404)
 
-        if payment.order.status != Order.Status.PENDING:
-            return Response({"error": "Order is not pending."}, status=400)
+        if order.status != Order.Status.PENDING:
+            return Response(
+                {"error": f"Payment cannot be completed for {order.status} order."},
+                status=400,
+            )
 
-        payment.status = Payment.Status.SUCCESS
-        payment.gateway_response = {"message": "Dummy payment success."}
-        payment.save(update_fields=["status", "gateway_response"])
+        update_order_status(
+            order=order,
+            new_status=Order.Status.PAID,
+            user=request.user,
+            note="Payment completed successfully.",
+        )
 
-        payment.order.status = Order.Status.PAID
-        payment.order.save(update_fields=["status"])
+        send_payment_success_email.delay(order.id)
 
-        return Response({"message": "Payment marked as successful."})
+        return Response(
+            {
+                "message": "Payment successful.",
+                "order_id": order.id,
+                "status": order.status,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class PaymentFailedAPIView(APIView):
@@ -75,16 +112,19 @@ class PaymentFailedAPIView(APIView):
     def post(self, request):
         order_id = request.data.get("order_id")
 
+        if not order_id:
+            return Response({"error": "order_id is required."}, status=400)
+
         try:
-            payment = Payment.objects.select_related("order").get(
-                order_id=order_id,
-                order__user=request.user,
-            )
-        except Payment.DoesNotExist:
-            return Response({"error": "Payment not found."}, status=404)
+            order = Order.objects.get(id=order_id, user=request.user)
+        except Order.DoesNotExist:
+            return Response({"error": "Order not found."}, status=404)
 
-        payment.status = Payment.Status.FAILED
-        payment.gateway_response = {"message": "Dummy payment failed."}
-        payment.save(update_fields=["status", "gateway_response"])
-
-        return Response({"message": "Payment marked as failed."})
+        return Response(
+            {
+                "message": "Payment failed.",
+                "order_id": order.id,
+                "status": order.status,
+            },
+            status=status.HTTP_200_OK,
+        )
